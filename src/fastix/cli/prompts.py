@@ -127,7 +127,6 @@ def prompt_project_config() -> ProjectConfig:
                 choice("PostgreSQL (recommended)", "postgres"),
                 choice("MySQL", "mysql"),
                 choice("MongoDB", "mongodb"),
-                choice("Snowflake", "snowflake"),
                 choice("None", "none"),
             ],
             style=style,

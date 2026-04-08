@@ -54,21 +54,6 @@ def get_mongo_client() -> AsyncIOMotorClient:  # type: ignore[type-arg]
     """Create a new Motor client — prefer the lifespan-managed instance."""
     return AsyncIOMotorClient(str(settings.MONGODB_URL))
 {% endif %}
-{% if has_database and database == "snowflake" %}
-
-import snowflake.connector  # noqa: E402
-
-
-def get_snowflake_connection() -> snowflake.connector.SnowflakeConnection:
-    """Return a synchronous Snowflake connection.
-
-    Note: Snowflake's Python connector is synchronous. Wrap
-    calls in ``asyncio.to_thread`` when used from async code.
-    """
-    return snowflake.connector.connect(
-        **settings.SNOWFLAKE_CONNECTION_PARAMS,
-    )
-{% endif %}
 {% if needs_redis %}
 
 

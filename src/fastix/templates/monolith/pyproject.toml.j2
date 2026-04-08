@@ -91,13 +91,6 @@ ignore_missing_imports = true
 module = "motor.*"
 ignore_missing_imports = true
 {% endif %}
-{% if has_database and database == "snowflake" %}
-
-[[tool.mypy.overrides]]
-module = "snowflake.*"
-ignore_missing_imports = true
-{% endif %}
-
 # ---------------------------------------------------------------------------
 # Pytest
 # ---------------------------------------------------------------------------

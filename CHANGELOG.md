@@ -2,6 +2,19 @@
 
 All notable changes to Fastix will be documented in this file.
 
+## [0.2.1] - 2026-04-08
+
+### Added
+- **Release guide** — documented local release and PyPI publish steps for maintainers.
+- **CLI smoke coverage** — added tests for core non-interactive CLI commands.
+
+### Changed
+- **Repository links** — updated package metadata, badges, and generated README attribution to the live GitHub repository.
+- **Version bumped to 0.2.1** for the metadata and documentation release.
+
+### Fixed
+- **Unsupported Snowflake option removed** — Fastix no longer advertises a database backend that is not wired into the current module registry.
+
 ## [0.2.0] - 2026-04-01
 
 ### Added

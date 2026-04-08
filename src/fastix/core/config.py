@@ -21,7 +21,6 @@ class Database(str, Enum):
     POSTGRES = "postgres"
     MYSQL = "mysql"
     MONGODB = "mongodb"
-    SNOWFLAKE = "snowflake"
     NONE = "none"
 
 
@@ -283,9 +282,6 @@ class ProjectConfig(BaseModel):
             deps.extend(["sqlalchemy>=2.0.0", "aiomysql>=0.2.0"])
         elif self.database == Database.MONGODB:
             deps.extend(["motor>=3.3.0", "beanie>=1.25.0"])
-        elif self.database == Database.SNOWFLAKE:
-            deps.append("snowflake-connector-python>=3.6.0")
-
         if self.needs_alembic:
             deps.append("alembic>=1.13.0")
 

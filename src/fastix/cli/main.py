@@ -76,7 +76,7 @@ def init(
     ] = None,
     db: Annotated[
         Optional[Database],
-        typer.Option("--db", help="Database: postgres | mysql | mongodb | snowflake | none"),
+        typer.Option("--db", help="Database: postgres | mysql | mongodb | none"),
     ] = None,
     migrations: Annotated[
         bool,
@@ -340,7 +340,7 @@ def info() -> None:
     console.print(Panel.fit(
         "[bold]Architectures:[/] monolith, microservices\n"
         "[bold]Microservice transport:[/] http, grpc, optional dapr\n"
-        "[bold]Databases:[/] postgres, mysql, mongodb, snowflake, none\n"
+        "[bold]Databases:[/] postgres, mysql, mongodb, none\n"
         "[bold]Queues:[/] redis, kafka, rabbitmq, none\n"
         "[bold]Workers:[/] celery, rq, none\n"
         "[bold]Schedulers:[/] celery_beat, cronjob, none\n"
