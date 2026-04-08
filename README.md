@@ -5,8 +5,8 @@ Production-ready FastAPI project scaffolding for teams that want a usable starti
 <p align="center">
   <img src="https://img.shields.io/pypi/v/fastix?label=PyPI" alt="PyPI version">
   <img src="https://img.shields.io/pypi/pyversions/fastix" alt="Supported Python versions">
-  <img src="https://img.shields.io/github/actions/workflow/status/paresh/fastix/compatibility.yml?label=CI" alt="CI status">
-  <img src="https://img.shields.io/github/license/paresh/fastix" alt="License">
+  <img src="https://img.shields.io/github/actions/workflow/status/developerparesh7205-code/fastix/compatibility.yml?label=CI" alt="CI status">
+  <img src="https://img.shields.io/github/license/developerparesh7205-code/fastix" alt="License">
 </p>
 
 ## What Fastix Does

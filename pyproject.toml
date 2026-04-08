@@ -104,11 +104,11 @@ dev = [
 fastix = "fastix.cli.main:app"
 
 [project.urls]
-Homepage = "https://github.com/paresh/fastix"
-Repository = "https://github.com/paresh/fastix"
-Documentation = "https://github.com/paresh/fastix#readme"
-Issues = "https://github.com/paresh/fastix/issues"
-Changelog = "https://github.com/paresh/fastix/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/developerparesh7205-code/fastix"
+Repository = "https://github.com/developerparesh7205-code/fastix"
+Documentation = "https://github.com/developerparesh7205-code/fastix#readme"
+Issues = "https://github.com/developerparesh7205-code/fastix/issues"
+Changelog = "https://github.com/developerparesh7205-code/fastix/blob/main/CHANGELOG.md"
 
 [tool.hatch.build]
 include = [
