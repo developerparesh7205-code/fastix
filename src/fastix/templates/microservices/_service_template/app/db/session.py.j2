@@ -1,0 +1,99 @@
+{% if has_database %}
+"""Database session management for the {{ service_name }} service."""
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.orm import DeclarativeBase
+
+from ..core.config import get_settings
+
+_engine: AsyncEngine | None = None
+_session_factory: async_sessionmaker[AsyncSession] | None = None
+
+
+class Base(DeclarativeBase):
+    """Declarative base class for SQLAlchemy ORM models."""
+
+
+async def init_db_engine() -> None:
+    """Initialize the async database engine and session factory.
+
+    Should be called once during application startup.
+    """
+    global _engine, _session_factory  # noqa: PLW0603
+
+    settings = get_settings()
+    _engine = create_async_engine(
+        settings.database_url,
+        echo=settings.database_echo,
+        pool_size=settings.database_pool_size,
+        max_overflow=settings.database_max_overflow,
+{% if database == "sqlite" %}
+        connect_args={"check_same_thread": False},
+{% endif %}
+    )
+    _session_factory = async_sessionmaker(
+        bind=_engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+
+
+async def close_db_engine() -> None:
+    """Dispose of the database engine, closing all connections.
+
+    Should be called during application shutdown.
+    """
+    global _engine, _session_factory  # noqa: PLW0603
+
+    if _engine is not None:
+        await _engine.dispose()
+        _engine = None
+        _session_factory = None
+
+
+@asynccontextmanager
+async def get_session() -> AsyncIterator[AsyncSession]:
+    """Yield an async database session.
+
+    Usage::
+
+        async with get_session() as session:
+            result = await session.execute(select(MyModel))
+
+    Raises:
+        RuntimeError: If the database engine has not been initialized.
+    """
+    if _session_factory is None:
+        msg = "Database engine not initialized. Call init_db_engine() first."
+        raise RuntimeError(msg)
+
+    async with _session_factory() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+
+
+async def get_session_dependency() -> AsyncIterator[AsyncSession]:
+    """FastAPI dependency that provides a database session.
+
+    Yields:
+        An async SQLAlchemy session.
+    """
+    async with get_session() as session:
+        yield session
+{% else %}
+# Database support is not enabled for this project.
+# Enable a database backend to generate session management code.
+{% endif %}

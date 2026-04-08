@@ -1,0 +1,11 @@
+stages:
+  - test
+
+python-tests:
+  image: python:{{ python_version }}-slim
+  stage: test
+  script:
+    - python -m pip install --upgrade pip
+    - pip install -e ".[dev]"
+    - ruff check .
+    - pytest -q

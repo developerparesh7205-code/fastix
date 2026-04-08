@@ -1,0 +1,116 @@
+version: '3'
+
+tasks:
+  default:
+    desc: List available commands
+    cmds:
+      - task --list
+    silent: true
+
+  install:
+    desc: Create .venv and install the project
+    cmds:
+      - python{{ python_version }} -m venv .venv
+      - .venv/bin/pip install --upgrade pip hatchling
+      - .venv/bin/pip install -e .
+
+  dev:
+    desc: Create .venv and install the project with dev extras
+    cmds:
+      - python{{ python_version }} -m venv .venv
+      - .venv/bin/pip install --upgrade pip hatchling
+      - .venv/bin/pip install -e ".[dev]"
+{% if precommit %}      - .venv/bin/pre-commit install
+{% endif %}
+
+  lint:
+    desc: Run ruff and mypy
+    cmds:
+      - .venv/bin/ruff check .
+      - .venv/bin/mypy . --ignore-missing-imports
+
+  format:
+    desc: Auto-fix and format code
+    cmds:
+      - .venv/bin/ruff check --fix .
+      - .venv/bin/ruff format .
+
+  test:
+    desc: Run tests
+    cmds:
+      - .venv/bin/pytest -q
+
+  test-cov:
+    desc: Run tests with coverage
+    cmds:
+      - .venv/bin/pytest --cov=. --cov-report=term-missing
+
+  run:
+    desc: Start the default API entrypoint
+    cmds:
+{% if is_microservices %}      - .venv/bin/uvicorn services.{{ services[0] }}.app.main:app --reload
+{% else %}      - .venv/bin/uvicorn app.main:app --reload
+{% endif %}
+
+{% if is_microservices %}{% for service in services %}  run-{{ service }}:
+    desc: Start the {{ service }} service
+    cmds:
+      - .venv/bin/uvicorn services.{{ service }}.app.main:app --reload --port {{ 8000 + loop.index0 }}
+
+{% endfor %}{% endif %}{% if needs_alembic %}  migrate:
+    desc: Apply Alembic migrations{% if is_microservices %} for all services{% endif %}
+    cmds:
+{% if is_microservices %}{% for service in services %}      - cd services/{{ service }} && ../../.venv/bin/alembic upgrade head
+{% endfor %}{% else %}      - .venv/bin/alembic upgrade head
+{% endif %}
+
+  makemigration:
+    desc: Create a new migration{% if is_microservices %} for SERVICE=<name>{% endif %}
+    cmds:
+{% if is_microservices %}      - |
+          if [ -z "${SERVICE}" ] || [ -z "${MSG}" ]; then
+            echo "Usage: SERVICE={{ services[0] }} MSG='add table' task makemigration"
+            exit 1
+          fi
+          cd services/${SERVICE} && ../../.venv/bin/alembic revision --autogenerate -m "${MSG}"
+{% else %}      - |
+          if [ -z "${MSG}" ]; then
+            echo "Usage: MSG='add table' task makemigration"
+            exit 1
+          fi
+          .venv/bin/alembic revision --autogenerate -m "${MSG}"
+{% endif %}
+
+{% endif %}{% if has_container %}  compose-up:
+    desc: Start local infrastructure with {{ 'Docker' if container == 'docker' else 'Podman' }}
+    cmds:
+{% if container == 'docker' %}      - docker compose up -d
+{% else %}      - podman-compose up -d
+{% endif %}
+
+  compose-down:
+    desc: Stop local infrastructure
+    cmds:
+{% if container == 'docker' %}      - docker compose down
+{% else %}      - podman-compose down
+{% endif %}
+
+  compose-logs:
+    desc: Tail container logs
+    cmds:
+{% if container == 'docker' %}      - docker compose logs -f
+{% else %}      - podman-compose logs -f
+{% endif %}
+
+{% endif %}{% if has_orchestration %}  k8s-preview:
+    desc: Show generated Kubernetes manifest location
+    cmds:
+{% if orchestration == 'kustomize' %}      - echo "Kustomize manifests: infra/k8s/base and infra/k8s/overlays"
+{% elif orchestration == 'helm' %}      - echo "Helm chart directory: infra/helm"
+{% else %}      - echo "Raw manifests directory: infra/k8s"
+{% endif %}
+
+{% endif %}  clean:
+    desc: Remove local virtualenv and caches
+    cmds:
+      - rm -rf .venv .pytest_cache .mypy_cache .ruff_cache dist build htmlcov .coverage

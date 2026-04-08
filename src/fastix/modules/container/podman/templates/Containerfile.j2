@@ -1,0 +1,24 @@
+FROM python:{{ python_version }}-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+RUN python -m pip install --upgrade pip
+
+{% if is_microservices %}COPY shared/ /app/shared/
+COPY services/{{ service_name }}/app/ /app/app/
+{% if needs_alembic %}COPY services/{{ service_name }}/alembic/ /app/alembic/
+COPY services/{{ service_name }}/alembic.ini /app/alembic.ini
+{% endif %}
+{% else %}COPY app/ /app/app/
+{% if needs_alembic %}COPY alembic/ /app/alembic/
+COPY alembic.ini /app/alembic.ini
+{% endif %}
+{% endif %}COPY pyproject.toml /app/pyproject.toml
+
+RUN pip install -e .
+
+EXPOSE 8000
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

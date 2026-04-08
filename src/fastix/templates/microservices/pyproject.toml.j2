@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "{{ project_name }}"
+version = "0.1.0"
+description = "{{ description }}"
+readme = "README.md"
+requires-python = ">={{ python_version }}"
+{% if author %}authors = [{ name = "{{ author }}" }]
+{% endif %}dependencies = [
+{% for dep in dependencies %}    "{{ dep }}",
+{% endfor %}]
+
+[project.optional-dependencies]
+dev = [
+{% for dep in dev_dependencies %}    "{{ dep }}",
+{% endfor %}]
+
+[tool.ruff]
+target-version = "py{{ python_version | replace('.', '') }}"
+line-length = 88
+src = ["shared", "services"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["services", "tests"]
+asyncio_mode = "auto"
+
+
+[tool.hatch.build.targets.wheel]
+packages = ["shared", "services"]

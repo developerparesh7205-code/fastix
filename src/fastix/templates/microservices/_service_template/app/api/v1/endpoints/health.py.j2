@@ -1,0 +1,13 @@
+from fastapi import APIRouter
+
+from shared.api.responses import SuccessResponse
+
+router = APIRouter()
+
+
+@router.get("", response_model=SuccessResponse[dict[str, str]])
+async def health_check() -> SuccessResponse[dict[str, str]]:
+    return SuccessResponse(
+        data={"status": "healthy", "service": "{{ service_name }}"},
+        message="Service is healthy",
+    )

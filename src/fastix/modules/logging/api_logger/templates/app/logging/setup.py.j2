@@ -1,0 +1,37 @@
+{# Template: app/logging/setup.py.j2 #}
+"""API logging setup using fastapi-api-logger.
+
+Provides structured JSON logging, request/response tracking,
+request ID propagation, and an optional web dashboard.
+"""
+
+from __future__ import annotations
+
+from fastapi import FastAPI
+from fastapi_logger import LogConfig, LoggingMiddleware
+
+
+def get_log_config() -> LogConfig:
+    """Build the logging configuration from environment/settings."""
+    from app.core.config import settings
+
+    return LogConfig(
+        log_dir=settings.log_dir,
+        log_format="json",
+        enable_request_id=True,
+        request_id_header="X-Request-ID",
+        include_request_body=settings.log_request_body,
+        include_response_body=settings.log_response_body,
+        max_body_size=settings.log_max_body_size,
+        enable_loguru=settings.log_enable_loguru,
+        enable_dashboard=settings.log_enable_dashboard,
+        excluded_paths=["/docs", "/redoc", "/openapi.json", "/health"],
+        sensitive_fields={"password", "token", "secret", "authorization", "api_key"},
+        rotation_days=settings.log_rotation_days,
+    )
+
+
+def configure_logging(app: FastAPI) -> None:
+    """Attach the logging middleware to the FastAPI application."""
+    config = get_log_config()
+    app.add_middleware(LoggingMiddleware, config=config)

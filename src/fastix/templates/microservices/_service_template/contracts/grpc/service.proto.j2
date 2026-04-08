@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package {{ project_name }}.{{ service_name }};
+
+service {{ service_name | title | replace('_', '') }}Service {
+  rpc Health (HealthRequest) returns (HealthReply);
+}
+
+message HealthRequest {}
+
+message HealthReply {
+  string status = 1;
+  string service = 2;
+}

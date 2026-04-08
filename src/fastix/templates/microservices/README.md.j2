@@ -1,0 +1,108 @@
+# {{ project_name | replace('_', ' ') | title }}
+
+{{ description }}
+
+## Architecture
+
+This workspace is a **microservices monorepo** with independent services communicating via {{ service_protocol | upper }}.
+
+### Services
+
+| Service | Path | Description |
+|---------|------|-------------|
+{% for service in services %}| {{ service | title }} | `services/{{ service }}/` | {{ service | title }} service |
+{% endfor %}
+
+### Communication
+
+| Setting | Value |
+|---------|-------|
+| Protocol | {{ service_protocol | upper }} |
+| Native gRPC | {{ 'Yes' if native_grpc else 'No' }} |
+| Dapr integration | {{ 'Yes' if dapr else 'No' }} |
+
+## Getting Started
+
+### Prerequisites
+
+- Python {{ python_version }}+
+{% if has_container and container == 'docker' %}- Docker & Docker Compose
+{% elif has_container and container == 'podman' %}- Podman & Podman Compose
+{% endif %}
+
+### Setup
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+cp .env.example .env
+```
+
+### Run a Service
+
+```bash
+uvicorn services.{{ services[0] }}.app.main:app --reload --port 8000
+```
+{% if has_logging %}
+
+### Logging Dashboard
+
+Open [http://localhost:8000/logs](http://localhost:8000/logs) to view structured API logs.
+{% endif %}
+
+## Workspace Layout
+
+```
+{{ project_name }}/
+├── services/
+{% for service in services %}│   ├── {{ service }}/           # {{ service | title }} service
+{% endfor %}├── shared/                 # Cross-service contracts and utilities
+├── infra/                  # Orchestration manifests
+{% if has_container %}├── docker-compose.yml
+{% endif %}├── pyproject.toml
+└── .env.example
+```
+
+## Tooling
+
+| Component | Choice |
+|-----------|--------|
+{% if has_database %}| Database | {{ database | title }} |
+{% endif %}{% if has_queue %}| Queue | {{ message_queue | title }} |
+{% endif %}{% if has_logging %}| Logging | [fastapi-api-logger](https://pypi.org/project/fastapi-api-logger/) |
+{% endif %}{% if has_container %}| Container | {{ container | title }} |
+{% endif %}{% if has_orchestration %}| Orchestration | {{ orchestration | replace('_', ' ') | title }} |
+{% endif %}| CI/CD | {{ cicd | replace('_', ' ') | title }} |
+{% if needs_alembic %}
+
+## Service Migrations
+
+Each SQL-backed service contains its own Alembic folder under `services/<service>/alembic/`.
+
+```bash
+cd services/{{ services[0] }}
+alembic revision --autogenerate -m "initial"
+alembic upgrade head
+```
+{% endif %}
+{% if has_container and container == 'docker' %}
+
+## Docker
+
+```bash
+docker compose up -d
+```
+{% endif %}
+{% if testing %}
+
+## Testing
+
+```bash
+pytest
+```
+{% endif %}
+
+---
+
+*Generated with [Fastix](https://pypi.org/project/fastix/) — production-ready FastAPI project generator.*

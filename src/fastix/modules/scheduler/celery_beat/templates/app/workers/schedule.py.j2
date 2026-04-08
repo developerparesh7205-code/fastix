@@ -1,0 +1,54 @@
+"""Celery Beat schedule configuration for {{ project_name }}.
+
+Defines periodic tasks that run on a schedule. The Celery Beat
+scheduler reads this configuration and dispatches tasks at the
+specified intervals.
+
+Usage:
+    Start the beat scheduler alongside your worker::
+
+        celery -A app.workers.celery_app beat --loglevel=info
+"""
+
+from __future__ import annotations
+
+from celery.schedules import crontab
+
+from app.workers.celery_app import celery_app
+
+# ---------------------------------------------------------------------------
+# Periodic task schedule
+# ---------------------------------------------------------------------------
+celery_app.conf.beat_schedule = {
+    # Example: run every 5 minutes
+    "example-periodic-task": {
+        "task": "{{ project_name }}.example_task",
+        "schedule": 300.0,  # every 5 minutes (in seconds)
+        "args": ({"source": "beat_scheduler"},),
+        "options": {
+            "queue": "{{ project_name }}_default",
+        },
+    },
+    # Example: run daily at midnight UTC
+    "daily-cleanup": {
+        "task": "{{ project_name }}.example_task",
+        "schedule": crontab(hour=0, minute=0),
+        "args": ({"action": "daily_cleanup"},),
+        "options": {
+            "queue": "{{ project_name }}_default",
+            "expires": 3600,  # expire if not picked up within 1 hour
+        },
+    },
+    # Example: run every Monday at 9:00 AM UTC
+    "weekly-report": {
+        "task": "{{ project_name }}.send_notification",
+        "schedule": crontab(hour=9, minute=0, day_of_week="monday"),
+        "args": ("admin@example.com", "Weekly Report", "Your weekly report is ready."),
+        "options": {
+            "queue": "{{ project_name }}_default",
+        },
+    },
+}
+
+# Timezone for crontab schedules
+celery_app.conf.timezone = "UTC"

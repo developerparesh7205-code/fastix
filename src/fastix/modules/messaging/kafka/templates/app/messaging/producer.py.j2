@@ -1,0 +1,125 @@
+"""Kafka producer using aiokafka.
+
+Provides an async producer for publishing messages to Kafka topics.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from typing import Any
+
+from aiokafka import AIOKafkaProducer
+
+logger = logging.getLogger(__name__)
+
+# Default bootstrap servers — override via KAFKA_BOOTSTRAP_SERVERS env var
+BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
+
+
+class KafkaProducer:
+    """Async Kafka producer wrapper.
+
+    Usage::
+
+        producer = KafkaProducer()
+        await producer.start()
+        await producer.send("my-topic", {"event": "user.created", "user_id": 42})
+        await producer.stop()
+    """
+
+    def __init__(
+        self,
+        bootstrap_servers: str = BOOTSTRAP_SERVERS,
+        client_id: str = "{{ project_name }}-producer",
+    ) -> None:
+        """Initialise the Kafka producer.
+
+        Args:
+            bootstrap_servers: Comma-separated Kafka broker addresses.
+            client_id: Identifier for this producer instance.
+        """
+        self._bootstrap_servers = bootstrap_servers
+        self._client_id = client_id
+        self._producer: AIOKafkaProducer | None = None
+
+    async def start(self) -> None:
+        """Start the producer and connect to the Kafka cluster."""
+        self._producer = AIOKafkaProducer(
+            bootstrap_servers=self._bootstrap_servers,
+            client_id=self._client_id,
+            # Serialise values as JSON by default
+            value_serializer=lambda v: json.dumps(v).encode("utf-8"),
+            key_serializer=lambda k: k.encode("utf-8") if k else None,
+            # Delivery guarantees
+            acks="all",
+            # Retry configuration
+            retries=3,
+            retry_backoff_ms=200,
+        )
+        await self._producer.start()
+        logger.info(
+            "Kafka producer started (brokers=%s, client=%s)",
+            self._bootstrap_servers,
+            self._client_id,
+        )
+
+    async def stop(self) -> None:
+        """Flush pending messages and stop the producer."""
+        if self._producer is not None:
+            await self._producer.stop()
+            logger.info("Kafka producer stopped")
+
+    async def send(
+        self,
+        topic: str,
+        value: dict[str, Any],
+        key: str | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        """Publish a message to a Kafka topic.
+
+        Args:
+            topic: The Kafka topic name.
+            value: Message payload (will be JSON-serialised).
+            key: Optional message key for partitioning.
+            headers: Optional message headers.
+
+        Raises:
+            RuntimeError: If the producer has not been started.
+        """
+        if self._producer is None:
+            raise RuntimeError("Producer not started. Call start() first.")
+
+        kafka_headers: list[tuple[str, bytes]] | None = None
+        if headers:
+            kafka_headers = [(k, v.encode("utf-8")) for k, v in headers.items()]
+
+        await self._producer.send_and_wait(
+            topic=topic,
+            value=value,
+            key=key,
+            headers=kafka_headers,
+        )
+        logger.debug("Produced message to topic '%s' (key=%s)", topic, key)
+
+
+# ---------------------------------------------------------------------------
+# Module-level singleton
+# ---------------------------------------------------------------------------
+
+_default_producer: KafkaProducer | None = None
+
+
+async def get_kafka_producer() -> KafkaProducer:
+    """Return the default Kafka producer singleton.
+
+    Returns:
+        A started ``KafkaProducer`` instance.
+    """
+    global _default_producer  # noqa: PLW0603
+    if _default_producer is None:
+        _default_producer = KafkaProducer()
+        await _default_producer.start()
+    return _default_producer

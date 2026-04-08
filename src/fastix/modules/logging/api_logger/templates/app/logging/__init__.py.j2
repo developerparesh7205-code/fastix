@@ -1,0 +1,6 @@
+{# Template: app/logging/__init__.py.j2 #}
+"""Logging configuration for {{ project_name }}."""
+
+from app.logging.setup import configure_logging, get_log_config
+
+__all__ = ["configure_logging", "get_log_config"]

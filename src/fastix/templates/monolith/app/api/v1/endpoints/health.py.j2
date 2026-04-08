@@ -1,0 +1,27 @@
+{# Template: app/api/v1/endpoints/health.py.j2 #}
+"""Health check endpoints for {{ project_name }}."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from app.shared.responses import SuccessResponse
+
+router = APIRouter()
+
+
+@router.get("", response_model=SuccessResponse[dict[str, str]])
+async def health_check() -> SuccessResponse[dict[str, str]]:
+    """Basic liveness probe — returns immediately."""
+    return SuccessResponse(data={"status": "healthy"}, message="Service is healthy")
+
+
+@router.get("/ready", response_model=SuccessResponse[dict[str, str]])
+async def readiness_check() -> SuccessResponse[dict[str, str]]:
+    """Readiness probe — verifies downstream dependencies.
+
+    Extend this endpoint to check database, cache, and queue
+    connectivity before reporting the service as ready.
+    """
+    checks: dict[str, str] = {"api": "ok"}
+    return SuccessResponse(data=checks, message="Service is ready")

@@ -1,0 +1,58 @@
+{# Template: app/api/deps.py.j2 #}
+"""Reusable FastAPI dependencies for dependency injection."""
+
+from __future__ import annotations
+
+import logging
+from typing import AsyncIterator
+{% if has_database and needs_sqlalchemy %}
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.session import async_session_factory
+{% endif %}
+{% if has_database and database == "mongodb" %}
+
+from fastapi import Request
+from motor.motor_asyncio import AsyncIOMotorDatabase
+{% endif %}
+{% if needs_redis %}
+
+from redis.asyncio import Redis
+
+from app.db.session import redis_pool
+{% endif %}
+
+logger = logging.getLogger(__name__)
+{% if has_database and needs_sqlalchemy %}
+
+
+async def get_db() -> AsyncIterator[AsyncSession]:
+    """Yield an async SQLAlchemy session, rolling back on error.
+
+    The session is committed by the caller (service layer); this
+    dependency only guarantees cleanup.
+    """
+    async with async_session_factory() as session:
+        try:
+            yield session
+        except Exception:
+            await session.rollback()
+            raise
+        finally:
+            await session.close()
+{% endif %}
+{% if has_database and database == "mongodb" %}
+
+
+async def get_mongo_db(request: Request) -> AsyncIOMotorDatabase:  # type: ignore[type-arg]
+    """Return the Motor database instance stored on app state."""
+    return request.app.state.mongo_db  # type: ignore[no-any-return]
+{% endif %}
+{% if needs_redis %}
+
+
+async def get_redis() -> AsyncIterator[Redis]:  # type: ignore[type-arg]
+    """Yield a Redis connection from the shared pool."""
+    yield redis_pool
+{% endif %}

@@ -1,0 +1,120 @@
+"""Base factory configuration for {{ project_name }}.
+
+Provides the base factory class that all model factories should inherit from.
+Uses factory_boy with async SQLAlchemy session support for generating test data.
+
+Usage:
+    from tests.factories.base import BaseModelFactory
+
+    class UserFactory(BaseModelFactory):
+        class Meta:
+            model = User
+
+        name = factory.Faker("name")
+        email = factory.Faker("email")
+"""
+
+from __future__ import annotations
+
+{% if has_database and needs_sqlalchemy %}
+from typing import Any
+
+import factory
+from factory.alchemy import SQLAlchemyModelFactory
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+class BaseModelFactory(SQLAlchemyModelFactory):
+    """Base factory for all SQLAlchemy model factories.
+
+    All model factories should inherit from this class to get
+    automatic session management and common configuration.
+
+    The session must be set before using any factory:
+        BaseModelFactory._meta.sqlalchemy_session = your_test_session
+    """
+
+    class Meta:
+        abstract = True
+        # The session is injected by the conftest.py db_session fixture.
+        # Override in conftest: BaseModelFactory._meta.sqlalchemy_session = session
+        sqlalchemy_session = None
+        sqlalchemy_session_persistence = "commit"
+
+    @classmethod
+    def set_session(cls, session: AsyncSession) -> None:
+        """Set the database session for all factories.
+
+        Call this in your conftest.py fixture:
+            @pytest.fixture(autouse=True)
+            def set_factory_session(db_session):
+                BaseModelFactory.set_session(db_session)
+                yield
+        """
+        cls._meta.sqlalchemy_session = session
+{% elif has_database and database == "mongodb" %}
+import factory
+from faker import Faker
+
+fake = Faker()
+
+
+class BaseDocumentFactory(factory.Factory):
+    """Base factory for MongoDB document models.
+
+    All document factories should inherit from this class.
+    Uses factory_boy's base Factory since Beanie/Motor documents
+    do not use SQLAlchemy.
+
+    Usage:
+        class UserFactory(BaseDocumentFactory):
+            class Meta:
+                model = User
+
+            name = factory.LazyFunction(fake.name)
+            email = factory.LazyFunction(fake.email)
+    """
+
+    class Meta:
+        abstract = True
+
+    @classmethod
+    async def create_async(cls, **kwargs: Any) -> Any:
+        """Create and persist a document asynchronously.
+
+        Usage:
+            user = await UserFactory.create_async(name="Alice")
+        """
+        obj = cls.build(**kwargs)
+        await obj.insert()
+        return obj
+
+    @classmethod
+    async def create_batch_async(cls, size: int, **kwargs: Any) -> list[Any]:
+        """Create a batch of documents asynchronously."""
+        return [await cls.create_async(**kwargs) for _ in range(size)]
+{% else %}
+import factory
+from faker import Faker
+
+fake = Faker()
+
+
+class BaseFactory(factory.Factory):
+    """Base factory for all test data factories.
+
+    All factories should inherit from this class to get common
+    configuration and utility methods.
+
+    Usage:
+        class UserFactory(BaseFactory):
+            class Meta:
+                model = UserSchema  # Pydantic model or dataclass
+
+            name = factory.Faker("name")
+            email = factory.Faker("email")
+    """
+
+    class Meta:
+        abstract = True
+{% endif %}

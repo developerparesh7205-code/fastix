@@ -1,0 +1,50 @@
+{# Template: app/core/config.py.j2 #}
+"""Application settings.
+
+All settings can be overridden via environment variables or a `.env` file.
+"""
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application configuration loaded from environment variables."""
+
+    # --- General ---
+    project_name: str = "{{ project_name }}"
+    version: str = "0.1.0"
+    debug: bool = False
+    environment: str = "development"
+
+    # --- API ---
+    api_v1_prefix: str = "/api/v1"
+    api_versioning: bool = {{ 'True' if api_versioning else 'False' }}
+
+    # --- Security ---
+    secret_key: str = "change-me-to-a-random-secret"
+    cors_origins: list[str] = Field(default=["http://localhost:3000", "http://localhost:8000"])
+    cors_methods: list[str] = Field(default=["*"])
+    cors_headers: list[str] = Field(default=["*"])
+    allowed_hosts: list[str] = Field(default=["*"])
+{% if has_logging %}
+
+    # --- Logging ---
+    log_dir: str = "logs"
+    log_request_body: bool = False
+    log_response_body: bool = False
+    log_max_body_size: int = 10_000
+    log_enable_loguru: bool = True
+    log_enable_dashboard: bool = True
+    log_rotation_days: int = 30
+{% endif %}
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        env_nested_delimiter="__",
+    )
+
+
+settings = Settings()

@@ -1,0 +1,60 @@
+"""Example RQ tasks for {{ project_name }}.
+
+Each function here can be enqueued as a background job::
+
+    from redis import Redis
+    from rq import Queue
+
+    q = Queue(connection=Redis())
+    job = q.enqueue(example_task, {"key": "value"})
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+
+def example_task(payload: dict[str, Any]) -> dict[str, Any]:
+    """Example background task.
+
+    Args:
+        payload: Arbitrary task payload.
+
+    Returns:
+        A dict with the processing result.
+    """
+    logger.info("Processing example task with payload: %s", payload)
+
+    # --- Your business logic here ---
+    result = {"status": "completed", "input": payload}
+
+    logger.info("Example task completed successfully")
+    return result
+
+
+def send_notification(
+    recipient: str,
+    subject: str,
+    body: str,
+) -> dict[str, str]:
+    """Send a notification (email, SMS, push, etc.).
+
+    Args:
+        recipient: The notification recipient identifier.
+        subject: Notification subject line.
+        body: Notification body content.
+
+    Returns:
+        A dict with delivery status.
+    """
+    logger.info("Sending notification to %s: %s", recipient, subject)
+
+    # --- Replace with real notification logic ---
+    return {
+        "recipient": recipient,
+        "subject": subject,
+        "status": "sent",
+    }

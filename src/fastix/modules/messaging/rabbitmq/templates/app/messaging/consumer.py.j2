@@ -1,0 +1,127 @@
+"""RabbitMQ consumer using aio-pika.
+
+Provides an async consumer for subscribing to RabbitMQ queues.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from collections.abc import Callable
+from typing import Any
+
+import aio_pika
+
+logger = logging.getLogger(__name__)
+
+RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")
+
+
+class RabbitMQConsumer:
+    """Async RabbitMQ consumer wrapper.
+
+    Usage::
+
+        consumer = RabbitMQConsumer()
+        await consumer.connect()
+        await consumer.consume(
+            queue_name="my-queue",
+            exchange_name="my-exchange",
+            routing_key="events.#",
+            handler=handle_message,
+        )
+        await consumer.disconnect()
+    """
+
+    def __init__(self, url: str = RABBITMQ_URL, prefetch_count: int = 10) -> None:
+        """Initialise the RabbitMQ consumer.
+
+        Args:
+            url: AMQP connection URL.
+            prefetch_count: Maximum unacknowledged messages per consumer.
+        """
+        self._url = url
+        self._prefetch_count = prefetch_count
+        self._connection: aio_pika.abc.AbstractRobustConnection | None = None
+        self._channel: aio_pika.abc.AbstractChannel | None = None
+
+    async def connect(self) -> None:
+        """Establish a robust connection and open a channel."""
+        self._connection = await aio_pika.connect_robust(self._url)
+        self._channel = await self._connection.channel()
+        await self._channel.set_qos(prefetch_count=self._prefetch_count)
+        logger.info("RabbitMQ consumer connected to %s", self._url)
+
+    async def disconnect(self) -> None:
+        """Close the channel and connection."""
+        if self._channel is not None:
+            await self._channel.close()
+        if self._connection is not None:
+            await self._connection.close()
+        logger.info("RabbitMQ consumer disconnected")
+
+    async def consume(
+        self,
+        queue_name: str,
+        exchange_name: str,
+        routing_key: str,
+        handler: Callable[[dict[str, Any]], Any],
+        exchange_type: aio_pika.ExchangeType = aio_pika.ExchangeType.TOPIC,
+        durable: bool = True,
+    ) -> None:
+        """Declare exchange/queue, bind them, and consume messages.
+
+        This method runs indefinitely until the connection is closed or
+        the coroutine is cancelled.
+
+        Args:
+            queue_name: Name of the queue to consume from.
+            exchange_name: Exchange to bind the queue to.
+            routing_key: Routing pattern for binding.
+            handler: Async callable receiving the decoded message body.
+            exchange_type: Type of exchange.
+            durable: Whether the queue and exchange survive restarts.
+
+        Raises:
+            RuntimeError: If the consumer is not connected.
+        """
+        if self._channel is None:
+            raise RuntimeError("Not connected. Call connect() first.")
+
+        # Declare exchange
+        exchange = await self._channel.declare_exchange(
+            name=exchange_name,
+            type=exchange_type,
+            durable=durable,
+        )
+
+        # Declare queue
+        queue = await self._channel.declare_queue(
+            name=queue_name,
+            durable=durable,
+        )
+
+        # Bind queue to exchange
+        await queue.bind(exchange, routing_key=routing_key)
+        logger.info(
+            "Consuming from queue='%s' (exchange='%s', routing_key='%s')",
+            queue_name,
+            exchange_name,
+            routing_key,
+        )
+
+        # Start consuming
+        async with queue.iterator() as queue_iter:
+            async for message in queue_iter:
+                async with message.process():
+                    try:
+                        body = json.loads(message.body.decode("utf-8"))
+                        await handler(body)
+                    except json.JSONDecodeError:
+                        logger.exception(
+                            "Failed to decode message body: %s",
+                            message.body[:200],
+                        )
+                    except Exception:
+                        logger.exception("Error processing message from '%s'", queue_name)

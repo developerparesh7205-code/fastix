@@ -1,0 +1,79 @@
+set dotenv-load
+
+venv := ".venv"
+python := "python{{ python_version }}"
+pip := "{{venv}}/bin/pip"
+uvicorn := "{{venv}}/bin/uvicorn"
+pytest_bin := "{{venv}}/bin/pytest"
+ruff_bin := "{{venv}}/bin/ruff"
+mypy_bin := "{{venv}}/bin/mypy"
+{% if has_container %}{% if container == 'docker' %}compose := "docker compose"
+{% else %}compose := "podman-compose"
+{% endif %}{% endif %}
+
+default:
+    @just --list
+
+install:
+    {{python}} -m venv {{venv}}
+    {{pip}} install --upgrade pip hatchling
+    {{pip}} install -e .
+
+dev:
+    {{python}} -m venv {{venv}}
+    {{pip}} install --upgrade pip hatchling
+    {{pip}} install -e ".[dev]"
+{% if precommit %}    {{venv}}/bin/pre-commit install
+{% endif %}
+
+lint:
+    {{ruff_bin}} check .
+    {{mypy_bin}} . --ignore-missing-imports
+
+format:
+    {{ruff_bin}} check --fix .
+    {{ruff_bin}} format .
+
+test:
+    {{pytest_bin}} -q
+
+test-cov:
+    {{pytest_bin}} --cov=. --cov-report=term-missing
+
+run:
+{% if is_microservices %}    {{uvicorn}} services.{{ services[0] }}.app.main:app --reload
+{% else %}    {{uvicorn}} app.main:app --reload
+{% endif %}
+
+{% if is_microservices %}{% for service in services %}run-{{ service }}:
+    {{uvicorn}} services.{{ service }}.app.main:app --reload --port {{ 8000 + loop.index0 }}
+
+{% endfor %}{% endif %}{% if needs_alembic %}migrate:
+{% if is_microservices %}{% for service in services %}    cd services/{{ service }} && ../../{{venv}}/bin/alembic upgrade head
+{% endfor %}{% else %}    {{venv}}/bin/alembic upgrade head
+{% endif %}
+
+makemigration service="" msg="":
+{% if is_microservices %}    if [ -z "{{service}}" ] || [ -z "{{msg}}" ]; then echo "Usage: just makemigration service={{ services[0] }} msg='add table'"; exit 1; fi
+    cd services/{{service}} && ../../{{venv}}/bin/alembic revision --autogenerate -m "{{msg}}"
+{% else %}    if [ -z "{{msg}}" ]; then echo "Usage: just makemigration msg='add table'"; exit 1; fi
+    {{venv}}/bin/alembic revision --autogenerate -m "{{msg}}"
+{% endif %}
+
+{% endif %}{% if has_container %}compose-up:
+    {{compose}} up -d
+
+compose-down:
+    {{compose}} down
+
+compose-logs:
+    {{compose}} logs -f
+
+{% endif %}{% if has_orchestration %}k8s-preview:
+{% if orchestration == 'kustomize' %}    @echo "Kustomize manifests: infra/k8s/base and infra/k8s/overlays"
+{% elif orchestration == 'helm' %}    @echo "Helm chart directory: infra/helm"
+{% else %}    @echo "Raw manifests directory: infra/k8s"
+{% endif %}
+
+{% endif %}clean:
+    rm -rf {{venv}} .pytest_cache .mypy_cache .ruff_cache dist build htmlcov .coverage

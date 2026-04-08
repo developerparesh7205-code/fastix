@@ -1,0 +1,5 @@
+"""Shared workspace metadata."""
+
+PROJECT_NAME = "{{ project_name }}"
+COMMUNICATION_STACK = "{{ communication_stack }}"
+SERVICES = [{% for service in services %}"{{ service }}"{% if not loop.last %}, {% endif %}{% endfor %}]

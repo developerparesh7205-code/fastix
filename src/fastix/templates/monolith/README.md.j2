@@ -1,0 +1,123 @@
+# {{ project_name | replace('_', ' ') | title }}
+
+{{ description }}
+
+## Getting Started
+
+### Prerequisites
+
+- Python {{ python_version }}+
+{% if has_container and container == 'docker' %}- Docker & Docker Compose
+{% elif has_container and container == 'podman' %}- Podman & Podman Compose
+{% endif %}
+
+### Setup
+
+```bash
+# Create virtual environment
+python -m venv .venv
+source .venv/bin/activate    # Linux/macOS
+# .venv\Scripts\activate     # Windows
+
+# Install dependencies
+pip install -e '.[dev]'
+
+# Copy environment variables
+cp .env.example .env
+```
+{% if needs_alembic %}
+
+### Database Migrations
+
+```bash
+alembic revision --autogenerate -m "initial"
+alembic upgrade head
+```
+{% endif %}
+
+### Run
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Open [http://localhost:8000/docs](http://localhost:8000/docs) for the interactive API documentation.
+{% if has_logging %}
+
+### Logging Dashboard
+
+Open [http://localhost:8000/logs](http://localhost:8000/logs) to view structured API logs with filtering, search, and statistics.
+{% endif %}
+
+## Project Structure
+
+```
+{{ project_name }}/
+├── app/
+│   ├── api/v1/endpoints/   # API route handlers
+│   ├── core/               # Configuration and settings
+{% if has_database %}│   ├── db/                 # Database sessions and connections
+{% endif %}│   ├── models/             # Database models
+│   ├── schemas/            # Pydantic request/response schemas
+│   ├── services/           # Business logic
+{% if has_logging %}│   ├── logging/            # Structured logging configuration
+{% endif %}│   └── shared/             # Response contracts and error handlers
+{% if testing %}├── tests/                  # Test suite
+{% endif %}{% if needs_alembic %}├── alembic/                # Database migrations
+{% endif %}{% if has_container %}├── Dockerfile
+├── docker-compose.yml
+{% endif %}├── pyproject.toml
+└── .env.example
+```
+
+## Architecture
+
+| Component | Choice |
+|-----------|--------|
+| Framework | FastAPI |
+{% if has_database %}| Database | {{ database | title }} |
+{% endif %}{% if has_queue %}| Message Queue | {{ message_queue | title }} |
+{% endif %}{% if has_worker %}| Worker | {{ worker | title }} |
+{% endif %}{% if has_logging %}| Logging | [fastapi-api-logger](https://pypi.org/project/fastapi-api-logger/) |
+{% endif %}{% if has_container %}| Container | {{ container | title }} |
+{% endif %}| CI/CD | {{ cicd | replace('_', ' ') | title }} |
+
+## API Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/health` | Liveness probe |
+| `GET` | `/health/ready` | Readiness probe |
+| `GET` | `/docs` | Swagger UI |
+| `GET` | `/redoc` | ReDoc |
+{% if has_logging %}| `GET` | `/logs` | Logging dashboard |
+{% endif %}
+{% if has_container and container == 'docker' %}
+## Docker
+
+```bash
+docker compose up -d
+```
+{% elif has_container and container == 'podman' %}
+## Podman
+
+```bash
+podman-compose up -d
+```
+{% endif %}
+{% if testing %}
+## Testing
+
+```bash
+pytest
+pytest --cov=app --cov-report=html
+```
+{% endif %}
+
+## Environment Variables
+
+See [`.env.example`](.env.example) for all available configuration options.
+
+---
+
+*Generated with [Fastix](https://pypi.org/project/fastix/) — production-ready FastAPI project generator.*

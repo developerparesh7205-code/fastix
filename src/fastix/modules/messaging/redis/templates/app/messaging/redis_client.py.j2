@@ -1,0 +1,209 @@
+"""Async Redis client with pub/sub helpers.
+
+Provides a managed Redis connection pool and convenience functions
+for publish/subscribe messaging patterns.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import AsyncIterator, Callable
+from typing import Any
+
+import redis.asyncio as aioredis
+
+logger = logging.getLogger(__name__)
+
+
+class RedisClient:
+    """Async Redis client wrapper with connection pooling and pub/sub support.
+
+    Usage::
+
+        client = RedisClient(url="redis://localhost:6379")
+        await client.connect()
+
+        # Simple key/value
+        await client.set("key", "value", expire=60)
+        value = await client.get("key")
+
+        # Pub/sub
+        await client.publish("channel", {"event": "created"})
+        async for message in client.subscribe("channel"):
+            print(message)
+
+        await client.disconnect()
+    """
+
+    def __init__(self, url: str = "redis://localhost:6379", max_connections: int = 20) -> None:
+        """Initialise the Redis client.
+
+        Args:
+            url: Redis connection URL.
+            max_connections: Maximum number of connections in the pool.
+        """
+        self._url = url
+        self._max_connections = max_connections
+        self._pool: aioredis.ConnectionPool | None = None
+        self._client: aioredis.Redis | None = None
+
+    async def connect(self) -> None:
+        """Create the connection pool and verify connectivity."""
+        self._pool = aioredis.ConnectionPool.from_url(
+            self._url,
+            max_connections=self._max_connections,
+            decode_responses=True,
+        )
+        self._client = aioredis.Redis(connection_pool=self._pool)
+        # Verify we can reach Redis
+        await self._client.ping()
+        logger.info("Connected to Redis at %s", self._url)
+
+    async def disconnect(self) -> None:
+        """Close all connections in the pool."""
+        if self._client is not None:
+            await self._client.aclose()
+            logger.info("Disconnected from Redis")
+        if self._pool is not None:
+            await self._pool.disconnect()
+
+    @property
+    def client(self) -> aioredis.Redis:
+        """Return the underlying Redis client instance.
+
+        Raises:
+            RuntimeError: If ``connect()`` has not been called.
+        """
+        if self._client is None:
+            raise RuntimeError("Redis client is not connected. Call connect() first.")
+        return self._client
+
+    # -------------------------------------------------------------------------
+    # Key/value helpers
+    # -------------------------------------------------------------------------
+
+    async def get(self, key: str) -> str | None:
+        """Get a value by key.
+
+        Args:
+            key: The Redis key.
+
+        Returns:
+            The value, or ``None`` if the key does not exist.
+        """
+        return await self.client.get(key)
+
+    async def set(
+        self,
+        key: str,
+        value: str,
+        expire: int | None = None,
+    ) -> None:
+        """Set a key/value pair with optional TTL.
+
+        Args:
+            key: The Redis key.
+            value: The value to store.
+            expire: Optional TTL in seconds.
+        """
+        await self.client.set(key, value, ex=expire)
+
+    async def delete(self, *keys: str) -> int:
+        """Delete one or more keys.
+
+        Args:
+            keys: One or more Redis keys.
+
+        Returns:
+            The number of keys that were deleted.
+        """
+        return await self.client.delete(*keys)
+
+    # -------------------------------------------------------------------------
+    # Pub/sub helpers
+    # -------------------------------------------------------------------------
+
+    async def publish(self, channel: str, message: str) -> int:
+        """Publish a message to a channel.
+
+        Args:
+            channel: The channel name.
+            message: The message payload (string or JSON-encoded string).
+
+        Returns:
+            The number of subscribers that received the message.
+        """
+        result = await self.client.publish(channel, message)
+        logger.debug("Published to '%s' (subscribers: %d)", channel, result)
+        return result
+
+    async def subscribe(
+        self,
+        *channels: str,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Subscribe to one or more channels and yield messages.
+
+        Args:
+            channels: Channel names to subscribe to.
+
+        Yields:
+            Dicts with ``channel``, ``data``, and ``type`` keys.
+        """
+        pubsub = self.client.pubsub()
+        await pubsub.subscribe(*channels)
+        logger.info("Subscribed to channels: %s", channels)
+
+        try:
+            async for message in pubsub.listen():
+                if message["type"] == "message":
+                    yield message
+        finally:
+            await pubsub.unsubscribe(*channels)
+            await pubsub.aclose()
+
+    async def subscribe_with_handler(
+        self,
+        channel: str,
+        handler: Callable[[str, str], Any],
+    ) -> None:
+        """Subscribe to a channel and invoke a handler for each message.
+
+        This runs indefinitely until cancelled.
+
+        Args:
+            channel: The channel name.
+            handler: Async or sync callable receiving ``(channel, data)``.
+        """
+        async for message in self.subscribe(channel):
+            ch = message["channel"]
+            data = message["data"]
+            if asyncio.iscoroutinefunction(handler):
+                await handler(ch, data)
+            else:
+                handler(ch, data)
+
+
+# ---------------------------------------------------------------------------
+# Module-level singleton for convenience
+# ---------------------------------------------------------------------------
+
+_default_client: RedisClient | None = None
+
+
+async def get_redis_client() -> RedisClient:
+    """Return the default Redis client singleton.
+
+    Lazily creates and connects the client on first call.
+
+    Returns:
+        A connected ``RedisClient`` instance.
+    """
+    global _default_client  # noqa: PLW0603
+    if _default_client is None:
+        import os
+
+        url = os.getenv("REDIS_URL", "redis://localhost:6379")
+        _default_client = RedisClient(url=url)
+        await _default_client.connect()
+    return _default_client

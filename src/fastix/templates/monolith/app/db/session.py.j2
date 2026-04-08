@@ -1,0 +1,79 @@
+{# Template: app/db/session.py.j2 #}
+"""Database session and connection pool configuration."""
+
+from __future__ import annotations
+
+import logging
+{% if needs_sqlalchemy %}
+
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.orm import DeclarativeBase
+{% endif %}
+{% if needs_redis %}
+
+from redis.asyncio import Redis
+{% endif %}
+
+from app.core.config import settings
+
+logger = logging.getLogger(__name__)
+{% if needs_sqlalchemy %}
+
+
+class Base(DeclarativeBase):
+    """Declarative base class for all SQLAlchemy ORM models."""
+
+
+engine = create_async_engine(
+    settings.DATABASE_URL,
+    echo=settings.DEBUG,
+    pool_pre_ping=True,
+    pool_size=10,
+    max_overflow=20,
+)
+
+async_session_factory: async_sessionmaker[AsyncSession] = async_sessionmaker(
+    bind=engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+    autoflush=False,
+)
+{% endif %}
+{% if has_database and database == "mongodb" %}
+{# MongoDB connections are managed via Motor in the lifespan handler.
+   Import motor here only if additional helpers are needed. #}
+
+from motor.motor_asyncio import AsyncIOMotorClient  # noqa: E402
+
+
+def get_mongo_client() -> AsyncIOMotorClient:  # type: ignore[type-arg]
+    """Create a new Motor client — prefer the lifespan-managed instance."""
+    return AsyncIOMotorClient(str(settings.MONGODB_URL))
+{% endif %}
+{% if has_database and database == "snowflake" %}
+
+import snowflake.connector  # noqa: E402
+
+
+def get_snowflake_connection() -> snowflake.connector.SnowflakeConnection:
+    """Return a synchronous Snowflake connection.
+
+    Note: Snowflake's Python connector is synchronous. Wrap
+    calls in ``asyncio.to_thread`` when used from async code.
+    """
+    return snowflake.connector.connect(
+        **settings.SNOWFLAKE_CONNECTION_PARAMS,
+    )
+{% endif %}
+{% if needs_redis %}
+
+
+redis_pool: Redis = Redis.from_url(  # type: ignore[type-arg]
+    settings.REDIS_URL,
+    decode_responses=True,
+)
+{% endif %}

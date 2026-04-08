@@ -1,0 +1,67 @@
+# EditorConfig for {{ project_name }}
+# https://editorconfig.org
+#
+# This file defines consistent coding styles across different editors and IDEs.
+# Most editors support EditorConfig natively or via a plugin.
+
+# Top-most EditorConfig file — stop searching in parent directories
+root = true
+
+# ── Default settings for all files ──────────────────────────────────────
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# ── Python ──────────────────────────────────────────────────────────────
+[*.py]
+indent_size = 4
+max_line_length = 88
+
+# ── Python type stubs ──────────────────────────────────────────────────
+[*.pyi]
+indent_size = 4
+
+# ── YAML / TOML configuration ──────────────────────────────────────────
+[*.{yaml,yml,toml}]
+indent_size = 2
+
+# ── JSON ────────────────────────────────────────────────────────────────
+[*.json]
+indent_size = 2
+
+# ── Markdown ────────────────────────────────────────────────────────────
+[*.md]
+indent_size = 2
+# Trailing whitespace is significant in Markdown (line breaks)
+trim_trailing_whitespace = false
+
+# ── Makefile (requires tabs) ────────────────────────────────────────────
+[Makefile]
+indent_style = tab
+indent_size = 4
+
+# ── Shell scripts ───────────────────────────────────────────────────────
+[*.sh]
+indent_size = 2
+
+# ── Dockerfile ──────────────────────────────────────────────────────────
+[Dockerfile*]
+indent_size = 4
+
+# ── HTML / Jinja2 templates ────────────────────────────────────────────
+[*.{html,j2,jinja2}]
+indent_size = 2
+
+# ── SQL ─────────────────────────────────────────────────────────────────
+[*.sql]
+indent_size = 2
+{% if orchestration != "none" %}
+
+# ── Kubernetes / Helm manifests ─────────────────────────────────────────
+[*.{yaml,yml}]
+indent_size = 2
+{% endif %}

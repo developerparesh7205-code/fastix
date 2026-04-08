@@ -1,0 +1,37 @@
+{# Template: service main.py.j2 #}
+"""Application entry point for {{ project_name }} — {{ service_name }} service."""
+
+from __future__ import annotations
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from shared.api.errors import register_exception_handlers
+
+from .api.v1.router import api_router
+from .core.config import settings
+{% if has_logging %}
+from app.logging.setup import configure_logging
+{% endif %}
+
+app = FastAPI(
+    title="{{ project_name }} - {{ service_name | title }}",
+    description="{{ description }}",
+    version="0.1.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url=f"{settings.api_v1_prefix}/openapi.json" if settings.api_versioning else "/openapi.json",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+register_exception_handlers(app)
+{% if has_logging %}
+configure_logging(app)
+{% endif %}
+app.include_router(api_router, prefix=settings.api_v1_prefix if settings.api_versioning else "")

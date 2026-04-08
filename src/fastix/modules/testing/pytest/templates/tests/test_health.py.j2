@@ -1,0 +1,16 @@
+import pytest
+from httpx import AsyncClient
+
+pytestmark = pytest.mark.asyncio
+
+
+async def test_health_endpoint(client: AsyncClient) -> None:
+{% if api_versioning %}    response = await client.get("/api/v1/health")
+{% else %}    response = await client.get("/health")
+{% endif %}    assert response.status_code == 200
+
+    payload = response.json()
+{% if shared_responses %}    assert payload["success"] is True
+    assert payload["data"]["status"] == "healthy"
+{% else %}    assert payload["status"] == "healthy"
+{% endif %}

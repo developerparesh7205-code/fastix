@@ -1,0 +1,135 @@
+{# Template: pyproject.toml.j2 #}
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "{{ project_name }}"
+version = "0.1.0"
+description = "{{ description }}"
+readme = "README.md"
+requires-python = ">={{ python_version }}"
+license = "MIT"
+{% if author %}
+authors = [
+    { name = "{{ author }}" },
+]
+{% endif %}
+dependencies = [
+{% for dep in dependencies %}
+    "{{ dep }}",
+{% endfor %}
+]
+
+[project.optional-dependencies]
+dev = [
+{% for dep in dev_dependencies %}
+    "{{ dep }}",
+{% endfor %}
+]
+
+# ---------------------------------------------------------------------------
+# Ruff
+# ---------------------------------------------------------------------------
+
+[tool.ruff]
+target-version = "py{{ python_version | replace('.', '') }}"
+line-length = 88
+fix = true
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "N",    # pep8-naming
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "S",    # flake8-bandit
+    "A",    # flake8-builtins
+    "C4",   # flake8-comprehensions
+    "DTZ",  # flake8-datetimez
+    "T20",  # flake8-print
+    "RET",  # flake8-return
+    "SIM",  # flake8-simplify
+    "TCH",  # flake8-type-checking
+    "RUF",  # ruff-specific rules
+]
+ignore = [
+    "S101",   # assert usage (needed in tests)
+    "B008",   # function call in default arg (FastAPI Depends)
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+# ---------------------------------------------------------------------------
+# Mypy
+# ---------------------------------------------------------------------------
+
+[tool.mypy]
+python_version = "{{ python_version }}"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+plugins = [
+    "pydantic.mypy",
+]
+{% if needs_sqlalchemy %}
+
+[[tool.mypy.overrides]]
+module = "sqlalchemy.*"
+ignore_missing_imports = true
+{% endif %}
+{% if has_database and database == "mongodb" %}
+
+[[tool.mypy.overrides]]
+module = "motor.*"
+ignore_missing_imports = true
+{% endif %}
+{% if has_database and database == "snowflake" %}
+
+[[tool.mypy.overrides]]
+module = "snowflake.*"
+ignore_missing_imports = true
+{% endif %}
+
+# ---------------------------------------------------------------------------
+# Pytest
+# ---------------------------------------------------------------------------
+{% if testing %}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
+markers = [
+    "unit: Unit tests (no external dependencies)",
+    "integration: Integration tests (may require services)",
+]
+{% endif %}
+
+# ---------------------------------------------------------------------------
+# Coverage
+# ---------------------------------------------------------------------------
+{% if testing %}
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["tests/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+fail_under = 80
+{% endif %}
+
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]

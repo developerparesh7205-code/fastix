@@ -1,0 +1,47 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Generic, TypeVar
+
+from pydantic import BaseModel, Field
+
+T = TypeVar("T")
+
+
+class ResponseMeta(BaseModel):
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    api_version: str = "v1"
+
+
+class SuccessResponse(BaseModel, Generic[T]):
+    success: bool = True
+    message: str = "Request completed successfully"
+    data: T
+    meta: ResponseMeta = Field(default_factory=ResponseMeta)
+
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+    field: str | None = None
+
+
+class ErrorResponse(BaseModel):
+    success: bool = False
+    message: str
+    errors: list[ErrorDetail] = Field(default_factory=list)
+    meta: ResponseMeta = Field(default_factory=ResponseMeta)
+
+
+class Pagination(BaseModel):
+    page: int = 1
+    page_size: int = 20
+    total: int = 0
+
+
+class PaginatedResponse(BaseModel, Generic[T]):
+    success: bool = True
+    message: str = "Request completed successfully"
+    data: list[T]
+    pagination: Pagination
+    meta: ResponseMeta = Field(default_factory=ResponseMeta)

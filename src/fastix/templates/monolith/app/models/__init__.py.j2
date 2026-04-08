@@ -1,0 +1,6 @@
+{# Template: app/models/__init__.py.j2 #}
+"""Database models for {{ project_name }}."""
+{% if needs_sqlalchemy %}
+
+from app.db.session import Base  # noqa: F401
+{% endif %}

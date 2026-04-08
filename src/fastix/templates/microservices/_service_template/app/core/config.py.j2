@@ -1,0 +1,38 @@
+{# Template: service config.py.j2 #}
+"""Service settings for {{ service_name }}."""
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Service configuration loaded from environment variables."""
+
+    service_name: str = "{{ service_name }}"
+    debug: bool = False
+    environment: str = "development"
+
+    api_v1_prefix: str = "/api/v1"
+    api_versioning: bool = {{ 'True' if api_versioning else 'False' }}
+
+    cors_origins: list[str] = Field(default=["http://localhost:3000"])
+{% if has_logging %}
+
+    # --- Logging ---
+    log_dir: str = "logs"
+    log_request_body: bool = False
+    log_response_body: bool = False
+    log_max_body_size: int = 10_000
+    log_enable_loguru: bool = True
+    log_enable_dashboard: bool = True
+    log_rotation_days: int = 30
+{% endif %}
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+
+settings = Settings()

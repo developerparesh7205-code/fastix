@@ -1,0 +1,76 @@
+"""Example Celery tasks for {{ project_name }}.
+
+Add your background tasks here. Each task is automatically
+discovered by the Celery app via ``autodiscover_tasks``.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from app.workers.celery_app import celery_app
+
+logger = logging.getLogger(__name__)
+
+
+@celery_app.task(
+    bind=True,
+    name="{{ project_name }}.example_task",
+    max_retries=3,
+    default_retry_delay=60,
+)
+def example_task(self: Any, payload: dict[str, Any]) -> dict[str, Any]:
+    """Example background task.
+
+    Demonstrates retry logic and structured return values.
+
+    Args:
+        self: The bound task instance (for retries).
+        payload: Arbitrary task payload.
+
+    Returns:
+        A dict with the processing result.
+    """
+    try:
+        logger.info("Processing example task with payload: %s", payload)
+
+        # --- Your business logic here ---
+        result = {"status": "completed", "input": payload}
+
+        logger.info("Example task completed successfully")
+        return result
+
+    except Exception as exc:
+        logger.exception("Example task failed, retrying...")
+        raise self.retry(exc=exc)
+
+
+@celery_app.task(
+    name="{{ project_name }}.send_notification",
+    max_retries=5,
+    default_retry_delay=30,
+)
+def send_notification(
+    recipient: str,
+    subject: str,
+    body: str,
+) -> dict[str, str]:
+    """Send a notification (email, SMS, push, etc.).
+
+    Args:
+        recipient: The notification recipient identifier.
+        subject: Notification subject line.
+        body: Notification body content.
+
+    Returns:
+        A dict with delivery status.
+    """
+    logger.info("Sending notification to %s: %s", recipient, subject)
+
+    # --- Replace with real notification logic ---
+    return {
+        "recipient": recipient,
+        "subject": subject,
+        "status": "sent",
+    }

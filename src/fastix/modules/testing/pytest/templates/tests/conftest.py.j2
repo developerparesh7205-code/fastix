@@ -1,0 +1,19 @@
+from collections.abc import AsyncGenerator
+from pathlib import Path
+import sys
+
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+
+SERVICE_ROOT = Path(__file__).resolve().parents[1]
+if str(SERVICE_ROOT) not in sys.path:
+    sys.path.insert(0, str(SERVICE_ROOT))
+
+from app.main import app
+
+
+@pytest_asyncio.fixture
+async def client() -> AsyncGenerator[AsyncClient, None]:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as async_client:
+        yield async_client

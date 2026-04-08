@@ -1,0 +1,67 @@
+"""RQ worker setup for {{ project_name }}.
+
+Starts an RQ worker that listens on configured queues.
+
+Run directly::
+
+    python -m app.workers.rq_worker
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import sys
+
+from redis import Redis
+from rq import Worker
+
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+
+# Queues to listen on, ordered by priority (highest first)
+QUEUES = os.getenv("RQ_QUEUES", "{{ project_name }}_high,{{ project_name }}_default,{{ project_name }}_low").split(",")
+
+
+def create_worker() -> Worker:
+    """Create and configure an RQ worker.
+
+    Returns:
+        A configured ``Worker`` instance ready to work.
+    """
+    connection = Redis.from_url(REDIS_URL)
+
+    worker = Worker(
+        queues=QUEUES,
+        connection=connection,
+        name=f"{{ project_name }}-worker-{os.getpid()}",
+    )
+
+    logger.info(
+        "RQ worker created (queues=%s, redis=%s)",
+        QUEUES,
+        REDIS_URL,
+    )
+
+    return worker
+
+
+def main() -> None:
+    """Entry point for the RQ worker process."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+
+    logger.info("Starting RQ worker for {{ project_name }}...")
+
+    worker = create_worker()
+    worker.work(with_scheduler=False)
+
+
+if __name__ == "__main__":
+    main()

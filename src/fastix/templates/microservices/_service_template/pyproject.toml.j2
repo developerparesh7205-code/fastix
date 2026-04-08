@@ -1,0 +1,8 @@
+[project]
+name = "{{ project_name }}-{{ service_name }}"
+version = "0.1.0"
+description = "{{ service_name }} service for {{ project_name }}"
+requires-python = ">={{ python_version }}"
+dependencies = [
+{% for dep in dependencies %}    "{{ dep }}",
+{% endfor %}]

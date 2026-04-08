@@ -1,0 +1,36 @@
+"""Application entry point for {{ project_name }}."""
+
+from __future__ import annotations
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1.router import api_v1_router
+from app.core.config import settings
+from app.shared.errors import register_exception_handlers
+{% if has_logging %}
+from app.logging.setup import configure_logging
+{% endif %}
+
+
+app = FastAPI(
+    title=settings.project_name,
+    description="{{ description }}",
+    version=settings.version,
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url=f"{settings.api_v1_prefix}/openapi.json" if settings.api_versioning else "/openapi.json",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=settings.cors_methods,
+    allow_headers=settings.cors_headers,
+)
+register_exception_handlers(app)
+{% if has_logging %}
+configure_logging(app)
+{% endif %}
+app.include_router(api_v1_router, prefix=settings.api_v1_prefix if settings.api_versioning else "")

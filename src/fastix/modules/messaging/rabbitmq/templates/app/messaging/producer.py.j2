@@ -1,0 +1,138 @@
+"""RabbitMQ producer using aio-pika.
+
+Provides an async producer for publishing messages to RabbitMQ exchanges.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from typing import Any
+
+import aio_pika
+
+logger = logging.getLogger(__name__)
+
+RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")
+
+
+class RabbitMQProducer:
+    """Async RabbitMQ producer wrapper.
+
+    Usage::
+
+        producer = RabbitMQProducer()
+        await producer.connect()
+        await producer.publish("my-exchange", "routing.key", {"event": "created"})
+        await producer.disconnect()
+    """
+
+    def __init__(self, url: str = RABBITMQ_URL) -> None:
+        """Initialise the RabbitMQ producer.
+
+        Args:
+            url: AMQP connection URL.
+        """
+        self._url = url
+        self._connection: aio_pika.abc.AbstractRobustConnection | None = None
+        self._channel: aio_pika.abc.AbstractChannel | None = None
+
+    async def connect(self) -> None:
+        """Establish a robust connection and open a channel."""
+        self._connection = await aio_pika.connect_robust(self._url)
+        self._channel = await self._connection.channel()
+        logger.info("RabbitMQ producer connected to %s", self._url)
+
+    async def disconnect(self) -> None:
+        """Close the channel and connection."""
+        if self._channel is not None:
+            await self._channel.close()
+        if self._connection is not None:
+            await self._connection.close()
+        logger.info("RabbitMQ producer disconnected")
+
+    async def declare_exchange(
+        self,
+        name: str,
+        exchange_type: aio_pika.ExchangeType = aio_pika.ExchangeType.TOPIC,
+        durable: bool = True,
+    ) -> aio_pika.abc.AbstractExchange:
+        """Declare an exchange (idempotent).
+
+        Args:
+            name: Exchange name.
+            exchange_type: Type of exchange (topic, direct, fanout, headers).
+            durable: Whether the exchange survives broker restarts.
+
+        Returns:
+            The declared exchange.
+        """
+        if self._channel is None:
+            raise RuntimeError("Not connected. Call connect() first.")
+
+        exchange = await self._channel.declare_exchange(
+            name=name,
+            type=exchange_type,
+            durable=durable,
+        )
+        logger.debug("Declared exchange '%s' (type=%s)", name, exchange_type.value)
+        return exchange
+
+    async def publish(
+        self,
+        exchange_name: str,
+        routing_key: str,
+        body: dict[str, Any],
+        content_type: str = "application/json",
+        delivery_mode: aio_pika.DeliveryMode = aio_pika.DeliveryMode.PERSISTENT,
+    ) -> None:
+        """Publish a message to an exchange.
+
+        Args:
+            exchange_name: The target exchange name.
+            routing_key: Routing key for the message.
+            body: Message payload (will be JSON-serialised).
+            content_type: MIME type of the message body.
+            delivery_mode: Persistent or transient delivery.
+
+        Raises:
+            RuntimeError: If the producer is not connected.
+        """
+        if self._channel is None:
+            raise RuntimeError("Not connected. Call connect() first.")
+
+        exchange = await self.declare_exchange(exchange_name)
+
+        message = aio_pika.Message(
+            body=json.dumps(body).encode("utf-8"),
+            content_type=content_type,
+            delivery_mode=delivery_mode,
+        )
+
+        await exchange.publish(message, routing_key=routing_key)
+        logger.debug(
+            "Published to exchange='%s' routing_key='%s'",
+            exchange_name,
+            routing_key,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Module-level singleton
+# ---------------------------------------------------------------------------
+
+_default_producer: RabbitMQProducer | None = None
+
+
+async def get_rabbitmq_producer() -> RabbitMQProducer:
+    """Return the default RabbitMQ producer singleton.
+
+    Returns:
+        A connected ``RabbitMQProducer`` instance.
+    """
+    global _default_producer  # noqa: PLW0603
+    if _default_producer is None:
+        _default_producer = RabbitMQProducer()
+        await _default_producer.connect()
+    return _default_producer

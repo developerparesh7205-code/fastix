@@ -1,0 +1,110 @@
+.DEFAULT_GOAL := help
+SHELL := /bin/bash
+VENV := .venv
+PYTHON := python{{ python_version }}
+PIP := $(VENV)/bin/pip
+UVICORN := $(VENV)/bin/uvicorn
+PYTEST := $(VENV)/bin/pytest
+RUFF := $(VENV)/bin/ruff
+MYPY := $(VENV)/bin/mypy
+{% if has_container %}{% if container == 'docker' %}COMPOSE := docker compose
+{% else %}COMPOSE := podman-compose
+{% endif %}{% endif %}
+
+.PHONY: help
+help:
+	@printf "\nCommon commands:\n"
+	@printf "  install      Create .venv and install project\n"
+	@printf "  dev          Create .venv and install project with dev extras\n"
+	@printf "  lint         Run ruff and mypy\n"
+	@printf "  format       Run ruff auto-fixes\n"
+	@printf "  test         Run test suite\n"
+	@printf "  test-cov     Run tests with coverage\n"
+	@printf "  run          Start the default API entrypoint\n"
+{% if is_microservices %}{% for service in services %}	@printf "  run-{{ service }}   Start the {{ service }} service\n"
+{% endfor %}{% endif %}{% if needs_alembic %}	@printf "  migrate      Apply Alembic migrations{% if is_microservices %} for all services{% endif %}\n"
+	@printf "  makemigration msg=...  Create a migration{% if is_microservices %} for SERVICE=<name>{% endif %}\n"
+{% endif %}{% if has_container %}	@printf "  compose-up   Start local infrastructure with {{ 'Docker' if container == 'docker' else 'Podman' }}\n"
+	@printf "  compose-down Stop local infrastructure\n"
+	@printf "  compose-logs Tail container logs\n"
+{% endif %}{% if has_orchestration %}	@printf "  k8s-preview  Show generated Kubernetes manifests location\n"
+{% endif %}	@printf "  clean        Remove caches and local virtualenv\n\n"
+
+.PHONY: install
+install:
+	$(PYTHON) -m venv $(VENV)
+	$(PIP) install --upgrade pip hatchling
+	$(PIP) install -e .
+
+.PHONY: dev
+dev:
+	$(PYTHON) -m venv $(VENV)
+	$(PIP) install --upgrade pip hatchling
+	$(PIP) install -e ".[dev]"
+{% if precommit %}	$(VENV)/bin/pre-commit install
+{% endif %}
+
+.PHONY: lint
+lint:
+	$(RUFF) check .
+	$(MYPY) . --ignore-missing-imports
+
+.PHONY: format
+format:
+	$(RUFF) check --fix .
+	$(RUFF) format .
+
+.PHONY: test
+test:
+	$(PYTEST) -q
+
+.PHONY: test-cov
+test-cov:
+	$(PYTEST) --cov=. --cov-report=term-missing
+
+.PHONY: run
+run:
+{% if is_microservices %}	$(UVICORN) services.{{ services[0] }}.app.main:app --reload
+{% else %}	$(UVICORN) app.main:app --reload
+{% endif %}
+
+{% if is_microservices %}{% for service in services %}.PHONY: run-{{ service }}
+run-{{ service }}:
+	$(UVICORN) services.{{ service }}.app.main:app --reload --port {{ 8000 + loop.index0 }}
+
+{% endfor %}{% endif %}{% if needs_alembic %}.PHONY: migrate
+migrate:
+{% if is_microservices %}{% for service in services %}	cd services/{{ service }} && ../../$(VENV)/bin/alembic upgrade head
+{% endfor %}{% else %}	$(VENV)/bin/alembic upgrade head
+{% endif %}
+
+.PHONY: makemigration
+makemigration:
+{% if is_microservices %}	@if [ -z "$(SERVICE)" ] || [ -z "$(msg)" ]; then echo "Usage: make makemigration SERVICE={{ services[0] }} msg='add table'"; exit 1; fi
+	cd services/$(SERVICE) && ../../$(VENV)/bin/alembic revision --autogenerate -m "$(msg)"
+{% else %}	@if [ -z "$(msg)" ]; then echo "Usage: make makemigration msg='add table'"; exit 1; fi
+	$(VENV)/bin/alembic revision --autogenerate -m "$(msg)"
+{% endif %}
+
+{% endif %}{% if has_container %}.PHONY: compose-up
+compose-up:
+	$(COMPOSE) up -d
+
+.PHONY: compose-down
+compose-down:
+	$(COMPOSE) down
+
+.PHONY: compose-logs
+compose-logs:
+	$(COMPOSE) logs -f
+
+{% endif %}{% if has_orchestration %}.PHONY: k8s-preview
+k8s-preview:
+{% if orchestration == 'kustomize' %}	@echo "Kustomize manifests: infra/k8s/base and infra/k8s/overlays"
+{% elif orchestration == 'helm' %}	@echo "Helm chart directory: infra/helm"
+{% else %}	@echo "Raw manifests directory: infra/k8s"
+{% endif %}
+
+{% endif %}.PHONY: clean
+clean:
+	rm -rf $(VENV) .pytest_cache .mypy_cache .ruff_cache dist build htmlcov .coverage

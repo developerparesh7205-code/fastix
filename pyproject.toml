@@ -1,0 +1,141 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fastix"
+version = "0.2.0"
+description = "Production-ready FastAPI project generator — scaffold monoliths, microservices, and AI backends with built-in logging, Docker, Kubernetes, Celery, CI/CD, and 30+ pluggable modules in seconds."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Paresh" },
+]
+keywords = [
+    # Primary — high-volume search terms
+    "fastapi",
+    "fastapi project generator",
+    "fastapi boilerplate",
+    "fastapi template",
+    "fastapi starter",
+    "fastapi scaffold",
+    "fastapi cli",
+    # Architecture
+    "microservices",
+    "monolith",
+    "api generator",
+    "rest api generator",
+    "project scaffolding",
+    "code generator",
+    # Infrastructure
+    "docker",
+    "kubernetes",
+    "helm",
+    "celery",
+    "redis",
+    "kafka",
+    "rabbitmq",
+    "postgresql",
+    "mongodb",
+    # DevOps / Tooling
+    "devops",
+    "cicd",
+    "github actions",
+    "gitlab ci",
+    "grpc",
+    "dapr",
+    # Python ecosystem
+    "python",
+    "pydantic",
+    "sqlalchemy",
+    "alembic",
+    "uvicorn",
+    "async",
+    # Discovery terms
+    "backend generator",
+    "api boilerplate",
+    "production ready",
+    "project template",
+    "cookiecutter alternative",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+    "Topic :: Software Development :: Code Generators",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
+    "Topic :: Software Development :: Build Tools",
+    "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
+    "Framework :: FastAPI",
+    "Typing :: Typed",
+    "Environment :: Console",
+    "Natural Language :: English",
+]
+dependencies = [
+    "typer>=0.9.0",
+    "rich>=13.0.0",
+    "jinja2>=3.1.0",
+    "pydantic>=2.0.0",
+    'tomli>=2.0.1; python_version < "3.11"',
+]
+
+[project.optional-dependencies]
+interactive = [
+    "questionary>=2.0.0",
+]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+    "ruff>=0.1.0",
+    "mypy>=1.0.0",
+]
+
+[project.scripts]
+fastix = "fastix.cli.main:app"
+
+[project.urls]
+Homepage = "https://github.com/paresh/fastix"
+Repository = "https://github.com/paresh/fastix"
+Documentation = "https://github.com/paresh/fastix#readme"
+Issues = "https://github.com/paresh/fastix/issues"
+Changelog = "https://github.com/paresh/fastix/blob/main/CHANGELOG.md"
+
+[tool.hatch.build]
+include = [
+    "/src/fastix/**/*.py",
+    "/src/fastix/**/*.j2",
+    "/src/fastix/**/templates/**",
+    "/README.md",
+    "/LICENSE",
+]
+exclude = [
+    "/src/**/__pycache__",
+    "/src/**/*.pyc",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fastix"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

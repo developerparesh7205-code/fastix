@@ -1,0 +1,112 @@
+"""Kafka consumer using aiokafka.
+
+Provides an async consumer for subscribing to Kafka topics.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from collections.abc import AsyncIterator, Callable
+from typing import Any
+
+from aiokafka import AIOKafkaConsumer
+
+logger = logging.getLogger(__name__)
+
+BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
+
+
+class KafkaConsumer:
+    """Async Kafka consumer wrapper.
+
+    Usage::
+
+        consumer = KafkaConsumer(topics=["my-topic"])
+        await consumer.start()
+        async for message in consumer.consume():
+            print(message.value)
+        await consumer.stop()
+    """
+
+    def __init__(
+        self,
+        topics: list[str],
+        group_id: str = "{{ project_name }}-group",
+        bootstrap_servers: str = BOOTSTRAP_SERVERS,
+    ) -> None:
+        """Initialise the Kafka consumer.
+
+        Args:
+            topics: List of topic names to subscribe to.
+            group_id: Consumer group identifier.
+            bootstrap_servers: Comma-separated Kafka broker addresses.
+        """
+        self._topics = topics
+        self._group_id = group_id
+        self._bootstrap_servers = bootstrap_servers
+        self._consumer: AIOKafkaConsumer | None = None
+
+    async def start(self) -> None:
+        """Start the consumer and subscribe to configured topics."""
+        self._consumer = AIOKafkaConsumer(
+            *self._topics,
+            bootstrap_servers=self._bootstrap_servers,
+            group_id=self._group_id,
+            # Deserialise values from JSON
+            value_deserializer=lambda v: json.loads(v.decode("utf-8")),
+            key_deserializer=lambda k: k.decode("utf-8") if k else None,
+            # Start from earliest unread offset
+            auto_offset_reset="earliest",
+            enable_auto_commit=True,
+            auto_commit_interval_ms=5000,
+        )
+        await self._consumer.start()
+        logger.info(
+            "Kafka consumer started (topics=%s, group=%s)",
+            self._topics,
+            self._group_id,
+        )
+
+    async def stop(self) -> None:
+        """Commit offsets and stop the consumer."""
+        if self._consumer is not None:
+            await self._consumer.stop()
+            logger.info("Kafka consumer stopped")
+
+    async def consume(self) -> AsyncIterator[Any]:
+        """Yield messages from subscribed topics.
+
+        Yields:
+            ``ConsumerRecord`` objects with ``.topic``, ``.key``, ``.value``,
+            ``.offset``, and ``.timestamp`` attributes.
+
+        Raises:
+            RuntimeError: If the consumer has not been started.
+        """
+        if self._consumer is None:
+            raise RuntimeError("Consumer not started. Call start() first.")
+
+        async for message in self._consumer:
+            logger.debug(
+                "Consumed from '%s' partition=%d offset=%d",
+                message.topic,
+                message.partition,
+                message.offset,
+            )
+            yield message
+
+    async def consume_with_handler(
+        self,
+        handler: Callable[..., Any],
+    ) -> None:
+        """Consume messages and invoke a handler for each one.
+
+        Runs indefinitely until cancelled.
+
+        Args:
+            handler: Async callable receiving the consumed message.
+        """
+        async for message in self.consume():
+            await handler(message)
