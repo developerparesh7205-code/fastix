@@ -292,7 +292,8 @@ class ProjectGenerator:
             if rendered_name.endswith(".j2"):
                 rendered_name = rendered_name[:-3]
 
-            rel_template = str(template_path.relative_to(template_dir))
+            # Jinja template names must use forward slashes even on Windows.
+            rel_template = template_path.relative_to(template_dir).as_posix()
             template = env.get_template(rel_template)
             planned[target_dir / rendered_name] = template.render(**context)
 

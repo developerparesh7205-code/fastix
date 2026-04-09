@@ -73,6 +73,7 @@ def test_monolith_generation_adds_shared_responses_and_alembic(tmp_path: Path) -
     assert (project_path / "app" / "shared" / "responses.py").exists()
     assert (project_path / "alembic.ini").exists()
     assert (project_path / "alembic" / "env.py").exists()
+    assert (project_path / "alembic" / "versions" / ".gitkeep").exists()
 
 
 def test_microservice_generation_creates_clean_service_tree(tmp_path: Path) -> None:
